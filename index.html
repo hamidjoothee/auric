@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auric gold trading desk</title>
+<script src="config.js"></script>
+<meta name="claude:search" content="A market terminal for gold and other commodities with live prices from Financial Modeling Prep. Pick an instrument from the market list, read its daily candlestick chart, statistics and technical indicators, and place simulated buy and sell orders on a demo account. Looks like a trading platform or broker instrument page for XAUUSD, with a watchlist, chart and order ticket.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* layout: top bar, then three columns — market list | instrument (price, chart, stats, technicals) | demo order ticket */
+:root{--bg:#eef1f5;--panel:#fff;--sunk:#f5f7fa;--ink:#111a2b;--mute:#5d6b82;--line:#d9dfe8;--accent:#a8780a;--accent-ink:#fff;--up:#0c8f6c;--down:#d13a4a;--warn:#b26a00;
+--display:"Manrope",system-ui,"Segoe UI",sans-serif;--num:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1420;--panel:#141d2c;--sunk:#101827;--ink:#e8edf5;--mute:#8b98ad;--line:#243044;--accent:#e3b341;--accent-ink:#1a1405;--up:#2fc59a;--down:#f0616f;--warn:#e6a23c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1420;--panel:#141d2c;--sunk:#101827;--ink:#e8edf5;--mute:#8b98ad;--line:#243044;--accent:#e3b341;--accent-ink:#1a1405;--up:#2fc59a;--down:#f0616f;--warn:#e6a23c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--display)}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.down{color:var(--down)}.mute{color:var(--mute)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 10px;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.01em}
+.brand i{width:22px;height:22px;border-radius:5px;background:var(--accent);display:block;transform:rotate(45deg) scale(.78)}
+.feed{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);font-weight:700;font-size:12px;color:var(--ink)}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mute)}
+.pill.live::before{background:var(--up)}.pill.bad::before{background:var(--down)}.pill.wait::before{background:var(--warn)}
+.notice{display:none;margin:12px 16px 0;padding:10px 14px;border-radius:8px;border:1px solid var(--warn);background:var(--panel);font-size:13px;gap:12px;align-items:center;flex-wrap:wrap}
+.notice.on{display:flex}
+.notice input{font:13px var(--num);padding:5px 9px;border:1px solid var(--line);border-radius:6px;background:var(--sunk);color:var(--ink);min-width:220px}
+.notice button{border:1px solid var(--line);background:var(--sunk);border-radius:6px;padding:5px 12px;font-weight:700}
+</style>
+<header class="top">
+  <div class="brand"><i></i>Auric</div>
+  <span class="mute">Gold and commodities desk</span>
+  <div class="feed"><span id="feedTime">Showing a saved snapshot from 16 Dec 2026</span><span class="pill wait" id="feedPill">Connecting</span><button class="link" id="keyLink" type="button">API key</button></div>
+</header>
+<div class="notice" id="notice" role="status"><span id="noticeText"></span><input id="keyIn" type="password" autocomplete="off" placeholder="FMP API key" aria-label="FMP API key" hidden><button id="noticeBtn" hidden>Save key</button></div>
+
+<style>
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr) 320px;gap:14px;padding:14px 16px 28px;align-items:start}
+.mk{padding:12px 0 6px}
+.mk h2{padding:0 14px}
+.grp{font-size:11px;font-weight:700;color:var(--mute);padding:10px 14px 4px;letter-spacing:.06em;text-transform:uppercase}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:8px 14px 8px 11px}
+.row:hover{background:var(--sunk)}
+.row[aria-current="true"]{background:var(--sunk);border-left-color:var(--accent)}
+.row b{font-weight:700}.row small{color:var(--mute);font-size:11.5px}
+.row .p{text-align:right;font-size:13px}.row .c{text-align:right;font-size:11.5px}
+.row.na{opacity:.5}
+@media (max-width:1180px){.wrap{grid-template-columns:minmax(0,1fr) 320px}.mk{grid-column:1/-1;padding:10px 0}.mklist{display:flex;overflow-x:auto;gap:4px;padding:0 10px}.grp{display:none}.row{min-width:150px;border-left:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0}.row[aria-current="true"]{border-bottom-color:var(--accent)}}
+@media (max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="wrap">
+<nav class="panel mk" aria-label="Markets"><h2>Markets</h2><div class="mklist" id="mklist"></div></nav>
+
+<style>
+.mid{display:grid;gap:14px;min-width:0}
+.head{padding:16px 18px;display:grid;gap:14px}
+.ttl{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ttl h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em}
+.tag{font-family:var(--num);font-size:11.5px;border:1px solid var(--line);border-radius:5px;padding:1px 7px;color:var(--mute)}
+.px{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.px .big{font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1}
+.px .chg{font-size:15px;font-weight:600}
+.flash-up{animation:fu .7s}.flash-down{animation:fd .7s}
+@keyframes fu{from{color:var(--up)}}@keyframes fd{from{color:var(--down)}}
+.ranges{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.rg label{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute);margin-bottom:5px}
+.bar{height:5px;border-radius:3px;background:var(--line);position:relative}
+.bar i{position:absolute;top:-4px;width:3px;height:13px;border-radius:2px;background:var(--accent);left:50%;transform:translateX(-50%)}
+.rg .ends{display:flex;justify-content:space-between;font-size:12px;margin-top:5px}
+@media (max-width:560px){.ranges{grid-template-columns:1fr}.px .big{font-size:32px}}
+</style>
+<section class="mid">
+<div class="panel head">
+  <div class="ttl"><h1 id="iName">Gold</h1><span class="tag" id="iSym">XAU/USD</span><span class="mute" id="iDesc">COMEX gold futures, USD per troy ounce</span></div>
+  <div class="px"><span class="big num" id="iPrice">—</span><span class="chg num" id="iChg">—</span><span class="mute" id="iStamp"></span></div>
+  <div class="ranges">
+    <div class="rg"><label><span>Day range</span></label><div class="bar"><i id="dayDot"></i></div><div class="ends num"><span id="dayLo">—</span><span id="dayHi">—</span></div></div>
+    <div class="rg"><label><span>52-week range</span></label><div class="bar"><i id="yrDot"></i></div><div class="ends num"><span id="yrLo">—</span><span id="yrHi">—</span></div></div>
+  </div>
+</div>
+
+<style>
+.chart{padding:14px 16px 12px}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:none;padding:5px 11px;font-size:12.5px;font-weight:700;color:var(--mute)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.read{font-size:12px;color:var(--mute);margin-left:auto}
+.cbox{position:relative;height:380px}
+.cbox canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cmsg{position:absolute;inset:0;display:none;place-content:center;justify-items:center;gap:10px;text-align:center;color:var(--mute);padding:20px}
+.cmsg.on{display:grid}
+.cmsg button{border:1px solid var(--line);background:var(--sunk);border-radius:6px;padding:5px 12px;font-weight:700}
+.legend{display:flex;gap:14px;font-size:11.5px;color:var(--mute);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px}
+@media (max-width:560px){.cbox{height:290px}}
+</style>
+<div class="panel chart">
+  <div class="tools">
+    <div class="seg" id="rangeSeg" role="group" aria-label="Chart period"><button data-r="22">1M</button><button data-r="66" aria-pressed="true">3M</button><button data-r="130">6M</button><button data-r="260">1Y</button></div>
+    <div class="seg" id="modeSeg" role="group" aria-label="Chart type"><button data-m="candle" aria-pressed="true">Candles</button><button data-m="line">Line</button></div>
+    <span class="read num" id="read">Daily candles</span>
+  </div>
+  <div class="cbox"><canvas id="cv" aria-label="Daily price chart"></canvas><div class="cmsg" id="cmsg"><span id="cmsgText"></span><button id="cmsgBtn" hidden>Try again</button></div></div>
+  <div class="legend"><span><i style="background:var(--accent)"></i>20-day average</span><span><i style="background:var(--mute)"></i>50-day average</span><span>Each candle is one trading day. The last one follows the live price.</span></div>
+</div>
+
+<style>
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{padding:16px 18px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}
+.stats div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.stats div span:first-child{color:var(--mute)}
+.verdict{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.meter{display:flex;gap:3px}.meter i{width:22px;height:8px;border-radius:2px;background:var(--line)}
+.verdict b{font-size:16px}
+.ta{width:100%;border-collapse:collapse;font-size:13px}
+.ta td{padding:6px 0;border-bottom:1px solid var(--line)}.ta td:nth-child(2){text-align:right;font-family:var(--num)}.ta td:last-child{text-align:right;width:86px}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;border:1px solid currentColor}
+.piv{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;text-align:center;font-size:11px}
+.piv div{background:var(--sunk);border-radius:5px;padding:5px 2px}.piv b{display:block;color:var(--mute);font-size:10.5px}
+.fine{font-size:11.5px;color:var(--mute);margin:10px 0 0}
+@media (max-width:980px){.two{grid-template-columns:1fr}}
+@media (max-width:480px){.stats{grid-template-columns:1fr}.piv{grid-template-columns:repeat(4,1fr)}}
+</style>
+<div class="two">
+  <div class="panel card"><h2>Market statistics</h2><div class="stats num" id="stats"></div></div>
+  <div class="panel card"><h2>Technical analysis, daily</h2>
+    <div class="verdict"><div class="meter" id="meter"><i></i><i></i><i></i><i></i><i></i></div><b id="verdict">Waiting for history</b></div>
+    <table class="ta"><tbody id="taBody"></tbody></table>
+    <div class="piv num" id="piv"></div>
+    <p class="fine">Indicators are calculated in this page from daily closing prices. They describe past prices and are not trading advice.</p>
+  </div>
+</div>
+</section>
+
+<style>
+.side{display:grid;gap:14px;min-width:0}
+.demo{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--warn);border:1px solid var(--warn);border-radius:5px;padding:1px 7px;margin-left:8px;vertical-align:middle}
+.bs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.bs button{border:1px solid var(--line);background:var(--sunk);border-radius:7px;padding:9px;font-weight:800}
+.bs button[aria-pressed="true"].b{background:var(--up);border-color:var(--up);color:#fff}
+.bs button[aria-pressed="true"].s{background:var(--down);border-color:var(--down);color:#fff}
+.fld{display:grid;gap:4px;margin-bottom:10px}.fld label{font-size:12px;color:var(--mute);font-weight:600}
+.fld input{width:100%;font:500 14px var(--num);padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--sunk);color:var(--ink)}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sum{font-size:12.5px;display:grid;gap:3px;margin:4px 0 12px}.sum div{display:flex;justify-content:space-between}
+.go{width:100%;border:0;border-radius:8px;padding:12px;font-weight:800;font-size:14.5px;color:#fff;background:var(--up)}
+.go.s{background:var(--down)}
+.msg{min-height:18px;font-size:12.5px;margin:8px 0 0}
+.acct{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.acct div span{display:block;font-size:11.5px;color:var(--mute)}.acct div b{font:600 15px var(--num)}
+.pos{display:grid;gap:8px}
+.pc{border:1px solid var(--line);border-radius:8px;padding:9px 11px;display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:12.5px}
+.pc .x{grid-row:span 2;align-self:center;border:1px solid var(--line);background:var(--sunk);border-radius:6px;padding:4px 10px;font-weight:700;font-size:12px}
+.empty{color:var(--mute);font-size:13px;margin:0}
+.link{background:none;border:0;padding:0;color:var(--mute);text-decoration:underline;font-size:12px}
+</style>
+<aside class="side">
+  <div class="panel card">
+    <h2>Trade <span id="tSym">Gold</span><span class="demo">DEMO</span></h2>
+    <div class="bs" role="group" aria-label="Order side"><button class="b" id="sideBuy" aria-pressed="true">Buy</button><button class="s" id="sideSell" aria-pressed="false">Sell</button></div>
+    <div class="fld"><label for="qty">Quantity (<span id="unit">oz</span>)</label><input id="qty" type="number" inputmode="decimal" min="0" step="any" value="1"></div>
+    <div class="f2">
+      <div class="fld"><label for="sl">Stop loss (optional)</label><input id="sl" type="number" inputmode="decimal" step="any" placeholder="price"></div>
+      <div class="fld"><label for="tp">Take profit (optional)</label><input id="tp" type="number" inputmode="decimal" step="any" placeholder="price"></div>
+    </div>
+    <div class="sum num"><div><span class="mute">Order value</span><span id="oVal">—</span></div><div><span class="mute">Margin needed (1:20)</span><span id="oMar">—</span></div></div>
+    <button class="go" id="go">Buy at market</button>
+    <p class="msg" id="msg" role="status"></p>
+    <p class="fine">Practice account with simulated money. Orders fill at the latest price shown, with no spread or fees. Nothing is sent to a broker.</p>
+  </div>
+  <div class="panel card"><h2>Demo account</h2>
+    <div class="acct"><div><span>Balance</span><b id="aBal">—</b></div><div><span>Equity</span><b id="aEq">—</b></div><div><span>Open profit / loss</span><b id="aPl">—</b></div><div><span>Free margin</span><b id="aFree">—</b></div></div>
+    <p class="fine"><button class="link" id="reset">Reset demo account to $10,000</button></p>
+  </div>
+  <div class="panel card"><h2>Open positions</h2><div class="pos" id="pos"></div></div>
+  <div class="panel card"><h2>Closed trades</h2><div class="pos" id="hist"></div></div>
+</aside>
+</main>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const SYMS=[
+ {s:'GCUSD',n:'Gold',a:'XAU/USD',g:'Metals',t:'commodity',u:'oz',d:'COMEX gold futures, USD per troy ounce'},
+ {s:'SIUSD',n:'Silver',a:'XAG/USD',g:'Metals',t:'commodity',u:'oz',d:'COMEX silver futures, USD per troy ounce'},
+ {s:'PLUSD',n:'Platinum',a:'XPT/USD',g:'Metals',t:'commodity',u:'oz',d:'NYMEX platinum futures, USD per troy ounce'},
+ {s:'PAUSD',n:'Palladium',a:'XPD/USD',g:'Metals',t:'commodity',u:'oz',d:'NYMEX palladium futures, USD per troy ounce'},
+ {s:'HGUSD',n:'Copper',a:'HG',g:'Metals',t:'commodity',u:'lb',d:'COMEX copper futures, USD per pound'},
+ {s:'CLUSD',n:'Crude oil WTI',a:'CL',g:'Energy',t:'commodity',u:'bbl',d:'NYMEX WTI crude futures, USD per barrel'},
+ {s:'BZUSD',n:'Brent crude',a:'BZ',g:'Energy',t:'commodity',u:'bbl',d:'Brent crude futures, USD per barrel'},
+ {s:'NGUSD',n:'Natural gas',a:'NG',g:'Energy',t:'commodity',u:'MMBtu',d:'NYMEX natural gas futures, USD per MMBtu'},
+ {s:'BTCUSD',n:'Bitcoin',a:'BTC/USD',g:'Crypto',t:'crypto',u:'BTC',d:'Bitcoin in US dollars'},
+ {s:'ETHUSD',n:'Ethereum',a:'ETH/USD',g:'Crypto',t:'crypto',u:'ETH',d:'Ether in US dollars'}
+];
+const M=Object.fromEntries(SYMS.map(x=>[x.s,x]));
+const EP={commodity:['commodities-quote','commodities-historical-price-eod-full'],crypto:['cryptocurrency-quote','cryptocurrency-historical-price-eod-full']};
+const SERVER='FMP',LEV=20,START=10000;
+/* snapshot: real FMP quotes read on 16 Dec 2026, shown until the live feed answers */
+const Q={
+ GCUSD:{price:3661.6,chg:-76.5,pct:-2.04649,open:3725,prev:3738.1,lo:3645,hi:3727.2,ylo:3425.2,yhi:5626.8,a50:3922.76,a200:4296.85,vol:65444,live:false},
+ SIUSD:{price:42.35,chg:-0.984,pct:-2.27073,open:42.975,prev:43.334,lo:41.915,hi:43.02,ylo:37.955,yhi:121.785,a50:49.68576,a200:63.9698,vol:19148,live:false},
+ BTCUSD:{price:43685.73,chg:-553.157,pct:-1.25039,open:44238.887,prev:44238.887,lo:43568.59,hi:45093.348,ylo:40863.93,yhi:116410.06,a50:62928.055,a200:69417.24,vol:6478688721,live:false}
+};
+const H={GCUSD:[['2026-12-08',3805.2,3826.3,3778.9,3797.1],['2026-12-09',3784.1,3881.2,3740,3801.8],['2026-12-10',3857.7,3867.1,3702.9,3745.8],['2026-12-11',3704.9,3763.1,3662.3,3743.7],['2026-12-14',3756.3,3770.5,3675.8,3689.6],['2026-12-15',3686.1,3748.2,3673.3,3738.1],['2026-12-16',3725,3727.2,3645,3661.3]].map(r=>({d:r[0],o:r[1],h:r[2],l:r[3],c:r[4]}))};
+const HFULL={},HERR={},ROWS={};
+let cur='GCUSD',range=66,mode='candle',mcp=null,side='buy',hover=-1,lastAt=0,resetArmed=false;
+
+const dec=p=>{p=Math.abs(p);return p>=100?2:p>=1?3:5};
+const f=(v,p)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('en-US',{minimumFractionDigits:p??dec(v),maximumFractionDigits:p??dec(v)});
+const usd=v=>v==null||!isFinite(v)?'—':(v<0?'-$':'$')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sgn=v=>(v>0?'+':'')+f(v,Math.abs(v)>=100?2:3);
+const big=v=>!isFinite(v)?'—':v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':String(v);
+const cls=v=>v>0?'up':v<0?'down':'mute';
+
+/* ---------- demo account (kept in this browser only) ---------- */
+let acct={bal:START,pos:[],hist:[],id:1};
+try{const s=JSON.parse(localStorage.getItem('auric-demo-v1'));if(s&&isFinite(s.bal)&&Array.isArray(s.pos))acct=Object.assign(acct,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('auric-demo-v1',JSON.stringify(acct))}catch(e){}};
+const upl=p=>{const q=Q[p.s];return q?(q.price-p.entry)*p.qty*(p.side==='buy'?1:-1):null};
+const margin=p=>p.entry*p.qty/LEV;
+function closePos(p,price,why){const pnl=(price-p.entry)*p.qty*(p.side==='buy'?1:-1);acct.bal+=pnl;acct.pos=acct.pos.filter(x=>x!==p);
+  acct.hist.unshift({s:p.s,side:p.side,qty:p.qty,entry:p.entry,exit:price,pnl,why});acct.hist=acct.hist.slice(0,12);save()}
+function checkStops(sym){const q=Q[sym];if(!q)return;for(const p of acct.pos.slice()){if(p.s!==sym)continue;const b=p.side==='buy';
+  if(p.sl!=null&&(b?q.price<=p.sl:q.price>=p.sl))closePos(p,p.sl,'Stop loss');
+  else if(p.tp!=null&&(b?q.price>=p.tp:q.price<=p.tp))closePos(p,p.tp,'Take profit')}}
+
+/* ---------- market list ---------- */
+(function(){const box=$('mklist');let g='';for(const m of SYMS){if(m.g!==g){g=m.g;box.append(el('div','grp',g))}
+  const b=el('button','row');b.type='button';const l=el('span');l.append(el('b','',m.n),document.createElement('br'),el('small','num',m.a));
+  const p=el('span','p num','—'),c=el('span','c num','');const r=el('span');r.append(p,document.createElement('br'),c);
+  b.append(l,r);b.addEventListener('click',()=>select(m.s));box.append(b);ROWS[m.s]={b,p,c}}})();
+function paintRow(s){const r=ROWS[s],q=Q[s];r.b.setAttribute('aria-current',s===cur?'true':'false');r.b.classList.toggle('na',!!r.na);
+  if(!q){r.p.textContent=r.na?'n/a':'—';r.c.textContent='';return}
+  r.p.textContent=f(q.price);r.c.textContent=(q.pct>0?'+':'')+f(q.pct,2)+'%';r.c.className='c num '+cls(q.pct)}
+
+/* ---------- instrument header + stats ---------- */
+function dot(id,v,lo,hi){$(id).style.left=(hi>lo?Math.min(100,Math.max(0,(v-lo)/(hi-lo)*100)):50)+'%'}
+function paintHead(flash){const m=M[cur],q=Q[cur];$('iName').textContent=m.n;$('iSym').textContent=m.a;$('iDesc').textContent=m.d;
+  $('tSym').textContent=m.n;$('unit').textContent=m.u;
+  const P=$('iPrice');P.textContent=q?f(q.price):'—';if(flash){P.classList.remove('flash-up','flash-down');void P.offsetWidth;P.classList.add(flash>0?'flash-up':'flash-down')}
+  const C=$('iChg');C.textContent=q?sgn(q.chg)+'  ('+(q.pct>0?'+':'')+f(q.pct,2)+'%)':'—';C.className='chg num '+(q?cls(q.chg):'mute');
+  $('iStamp').textContent=!q?(ROWS[cur].na?'Not available on your FMP plan':'Waiting for price'):q.live?'Live':'Snapshot, 16 Dec 2026';
+  $('dayLo').textContent=q?f(q.lo):'—';$('dayHi').textContent=q?f(q.hi):'—';$('yrLo').textContent=q?f(q.ylo):'—';$('yrHi').textContent=q?f(q.yhi):'—';
+  if(q){dot('dayDot',q.price,q.lo,q.hi);dot('yrDot',q.price,q.ylo,q.yhi)}
+  const S=$('stats');S.textContent='';const add=(k,v)=>{const d=el('div');d.append(el('span','',k),el('span','',v));S.append(d)};
+  add('Open',q?f(q.open):'—');add('Previous close',q?f(q.prev):'—');add('Day high',q?f(q.hi):'—');add('Day low',q?f(q.lo):'—');
+  add('52-week high',q?f(q.yhi):'—');add('52-week low',q?f(q.ylo):'—');add('50-day average',q?f(q.a50):'—');add('200-day average',q?f(q.a200):'—');
+  add('Volume',q?big(q.vol):'—');add('From 52-week high',q&&q.yhi?f((q.price/q.yhi-1)*100,1)+'%':'—')}
+
+/* ---------- indicators ---------- */
+const sma=(a,n)=>a.map((_,i)=>{if(i<n-1)return null;let s=0;for(let k=i-n+1;k<=i;k++)s+=a[k];return s/n});
+const ema=(a,n)=>{const k=2/(n+1),o=[];a.forEach((v,i)=>o.push(i?v*k+o[i-1]*(1-k):v));return o};
+function rsi(a,n=14){if(a.length<=n)return null;let g=0,l=0;for(let i=1;i<=n;i++){const d=a[i]-a[i-1];d>0?g+=d:l-=d}g/=n;l/=n;
+  for(let i=n+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n}return l===0?100:100-100/(1+g/l)}
+function paintTA(){const d=H[cur]||[],c=d.map(x=>x.c),q=Q[cur],B=$('taBody'),PV=$('piv');B.textContent='';PV.textContent='';
+  const px=q?q.price:c[c.length-1];let bull=0,bear=0,n=0;
+  const line=(name,val,sig)=>{const tr=el('tr');const td=el('td');const chip=el('span','chip '+(sig>0?'up':sig<0?'down':'mute'),sig>0?'Bullish':sig<0?'Bearish':sig===0?'Neutral':'No data');
+    td.append(chip);tr.append(el('td','',name),el('td','',val),td);B.append(tr);if(sig!=null){n++;sig>0?bull++:sig<0&&bear++}};
+  const last=a=>a.length?a[a.length-1]:null;
+  for(const k of [20,50,200]){let v=c.length>=k?last(sma(c,k)):null;if(v==null&&q&&HFULL[cur]!==true)v=k===50?q.a50:k===200?q.a200:null;
+    line(k+'-day average',f(v),v==null||px==null?null:px>v?1:px<v?-1:0)}
+  const r=rsi(c);line('RSI (14)',r==null?'—':f(r,1)+(r>=70?' overbought':r<=30?' oversold':''),r==null?null:r>55?1:r<45?-1:0);
+  if(c.length>=35){const mac=ema(c,12).map((v,i)=>v-ema(c,26)[i]),sig=ema(mac,9),hst=last(mac)-last(sig);line('MACD (12, 26, 9)',sgn(hst),hst>0?1:hst<0?-1:0)}else line('MACD (12, 26, 9)','—',null);
+  const score=n?(bull-bear)/n:0,lvl=!n?-1:score<=-.6?0:score<-.2?1:score<=.2?2:score<.6?3:4;
+  $('verdict').textContent=!n?'Waiting for history':['Strongly bearish','Bearish','Neutral','Bullish','Strongly bullish'][lvl]+' · '+bull+' of '+n+' bullish';
+  [...$('meter').children].forEach((e,i)=>e.style.background=i===lvl?(lvl<2?'var(--down)':lvl>2?'var(--up)':'var(--warn)'):'');
+  if(d.length>=2){const y=d[d.length-2],p=(y.h+y.l+y.c)/3,rg=y.h-y.l;
+    [['S3',y.l-2*(y.h-p)],['S2',p-rg],['S1',2*p-y.h],['Pivot',p],['R1',2*p-y.l],['R2',p+rg],['R3',y.h+2*(p-y.l)]].forEach(([k,v])=>{const x=el('div');x.append(el('b','',k),document.createTextNode(f(v)));PV.append(x)})}}
+
+/* ---------- chart ---------- */
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dlab=(s,long)=>{const p=s.split('-');return long?MON[p[1]-1]+" '"+p[0].slice(2):+p[2]+' '+MON[p[1]-1]};
+function draw(){const cv=$('cv'),box=cv.parentElement,w=box.clientWidth,h=box.clientHeight,r=window.devicePixelRatio||1;
+  cv.width=Math.round(w*r);cv.height=Math.round(h*r);const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);
+  const all=H[cur]||[],d=all.slice(-range),off=all.length-d.length,ms=$('cmsg');
+  const e=HERR[cur];ms.classList.toggle('on',d.length<2);$('cmsgBtn').hidden=!e;
+  if(d.length<2){$('cmsgText').textContent=e||(mcp?'Loading daily history…':'Daily history appears once live prices are on.');return}
+  const cs=getComputedStyle(document.documentElement),col=k=>cs.getPropertyValue(k).trim();
+  const up=col('--up'),dn=col('--down'),ink=col('--ink'),mute=col('--mute'),line=col('--line'),acc=col('--accent');
+  const pr=70,pb=22,pt=10,pw=w-pr,ph=h-pb-pt;let lo=Math.min(...d.map(x=>x.l)),hi=Math.max(...d.map(x=>x.h));const pad=(hi-lo)*.07||hi*.01;lo-=pad;hi+=pad;
+  const X=i=>(i+.5)*pw/d.length,Y=v=>pt+(hi-v)/(hi-lo)*ph;
+  c.font='11px "JetBrains Mono",monospace';c.textBaseline='middle';
+  const raw=(hi-lo)/5,mag=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=raw);
+  c.strokeStyle=line;c.fillStyle=mute;c.lineWidth=1;
+  for(let v=Math.ceil(lo/st)*st;v<hi;v+=st){const y=Math.round(Y(v))+.5;c.globalAlpha=.6;c.beginPath();c.moveTo(0,y);c.lineTo(pw,y);c.stroke();c.globalAlpha=1;c.fillText(f(v,st<1?(st<.01?4:2):st<10?1:0),pw+8,y)}
+  const every=Math.max(1,Math.ceil(d.length/6));c.textAlign='center';
+  for(let i=Math.floor(every/2);i<d.length;i+=every)c.fillText(dlab(d[i].d,d.length>140),X(i),h-9);c.textAlign='left';
+  if(mode==='candle'){const bw=Math.max(1,Math.min(14,pw/d.length*.66));d.forEach((k,i)=>{const u=k.c>=k.o;c.strokeStyle=c.fillStyle=u?up:dn;const x=Math.round(X(i))+.5;
+      c.beginPath();c.moveTo(x,Y(k.h));c.lineTo(x,Y(k.l));c.stroke();const y1=Y(Math.max(k.o,k.c)),y2=Y(Math.min(k.o,k.c));c.fillRect(x-bw/2,y1,bw,Math.max(1,y2-y1))})}
+  else{c.beginPath();d.forEach((k,i)=>i?c.lineTo(X(i),Y(k.c)):c.moveTo(X(i),Y(k.c)));c.strokeStyle=ink;c.lineWidth=1.8;c.stroke();
+    c.lineTo(X(d.length-1),pt+ph);c.lineTo(X(0),pt+ph);c.closePath();c.globalAlpha=.1;c.fillStyle=acc;c.fill();c.globalAlpha=1;c.lineWidth=1}
+  const cl=all.map(x=>x.c);[[20,acc],[50,mute]].forEach(([n,cc])=>{const s=sma(cl,n);c.beginPath();let on=false;d.forEach((_,i)=>{const v=s[off+i];if(v==null)return;on?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v));on=true});c.strokeStyle=cc;c.lineWidth=1.3;c.stroke()});
+  const tag=(v,cc,txt)=>{if(v<lo||v>hi)return;const y=Math.round(Y(v))+.5;c.setLineDash([4,4]);c.strokeStyle=cc;c.lineWidth=1;c.beginPath();c.moveTo(0,y);c.lineTo(pw,y);c.stroke();c.setLineDash([]);
+    c.fillStyle=cc;c.fillRect(pw+2,y-9,pr-4,18);c.fillStyle=col('--panel');c.fillText(txt,pw+8,y)};
+  for(const p of acct.pos)if(p.s===cur)tag(p.entry,acc,(p.side==='buy'?'B ':'S ')+f(p.entry));
+  const L=d[d.length-1];tag(L.c,L.c>=L.o?up:dn,f(L.c));
+  if(hover>=0&&hover<d.length){const x=Math.round(X(hover))+.5;c.strokeStyle=mute;c.setLineDash([2,3]);c.beginPath();c.moveTo(x,pt);c.lineTo(x,pt+ph);c.stroke();c.setLineDash([]);
+    const k=d[hover];$('read').textContent=dlab(k.d)+' '+k.d.slice(0,4)+'  O '+f(k.o)+'  H '+f(k.h)+'  L '+f(k.l)+'  C '+f(k.c)}
+  else $('read').textContent='Daily candles · '+d.length+' sessions'}
+(function(){const cv=$('cv');const at=e=>{const d=(H[cur]||[]).slice(-range),b=cv.getBoundingClientRect(),i=Math.floor((e.clientX-b.left)/((b.width-70)/d.length));hover=i>=0&&i<d.length?i:-1;draw()};
+  cv.addEventListener('pointermove',at);cv.addEventListener('pointerdown',at);cv.addEventListener('pointerleave',()=>{hover=-1;draw()})})();
+
+/* ---------- order ticket ---------- */
+function paintTicket(){const q=Q[cur],n=parseFloat($('qty').value),ok=q&&n>0;
+  $('oVal').textContent=ok?usd(q.price*n):'—';$('oMar').textContent=ok?usd(q.price*n/LEV):'—';
+  const g=$('go');g.className='go'+(side==='sell'?' s':'');g.textContent=(side==='buy'?'Buy ':'Sell ')+(n>0?f(n,n%1?2:0)+' '+M[cur].u+' ':'')+(q?'at '+f(q.price):'at market');
+  $('sideBuy').setAttribute('aria-pressed',side==='buy');$('sideSell').setAttribute('aria-pressed',side==='sell')}
+function paintAcct(){let pl=0,used=0,unk=false;for(const p of acct.pos){const u=upl(p);u==null?unk=true:pl+=u;used+=margin(p)}
+  const eq=acct.bal+pl;$('aBal').textContent=usd(acct.bal);$('aEq').textContent=usd(eq);$('aFree').textContent=usd(eq-used);
+  const P=$('aPl');P.textContent=(unk&&!pl?'—':usd(pl));P.className=cls(pl);
+  const box=$('pos');box.textContent='';if(!acct.pos.length)box.append(el('p','empty','No open positions. Place a demo order to see it here and on the chart.'));
+  for(const p of acct.pos){const u=upl(p),m=M[p.s],c=el('div','pc');const a=el('span');a.append(el('b',p.side==='buy'?'up':'down',p.side==='buy'?'Buy ':'Sell '),document.createTextNode(f(p.qty,p.qty%1?2:0)+' '+m.u+' '+m.n));
+    const x=el('button','x','Close');x.type='button';x.addEventListener('click',()=>{const q=Q[p.s];if(!q){say('No price for '+m.n+' right now, so this position cannot be closed yet.',1);return}closePos(p,q.price,'Closed');say('Closed '+m.n+' at '+f(q.price)+'.');paintAll()});
+    const b=el('span','num');b.append(document.createTextNode('Entry '+f(p.entry)+'  '),el('b',cls(u||0),u==null?'—':usd(u)));
+    if(p.sl!=null||p.tp!=null)b.append(el('span','mute','  '+(p.sl!=null?'SL '+f(p.sl)+' ':'')+(p.tp!=null?'TP '+f(p.tp):'')));
+    c.append(a,x,b);box.append(c)}
+  const hb=$('hist');hb.textContent='';if(!acct.hist.length)hb.append(el('p','empty','Closed trades and their results appear here.'));
+  for(const t of acct.hist){const m=M[t.s]||{n:t.s,u:''},c=el('div','pc');const a=el('span');a.append(el('b','',(t.side==='buy'?'Buy ':'Sell ')+f(t.qty,t.qty%1?2:0)+' '+m.n),el('span','mute','  '+t.why));
+    const r=el('b','num '+cls(t.pnl),usd(t.pnl));r.style.gridRow='span 2';r.style.alignSelf='center';c.append(a,r,el('span','num mute',f(t.entry)+' → '+f(t.exit)));hb.append(c)}}
+function say(t,bad){const m=$('msg');m.textContent=t;m.className='msg '+(bad?'down':'up')}
+$('go').addEventListener('click',()=>{const q=Q[cur],m=M[cur],n=parseFloat($('qty').value),sl=parseFloat($('sl').value),tp=parseFloat($('tp').value);
+  if(!q)return say('There is no price for '+m.n+' yet. Wait for the feed, then try again.',1);
+  if(!(n>0))return say('Enter a quantity greater than zero.',1);
+  const b=side==='buy';if(isFinite(sl)&&(b?sl>=q.price:sl<=q.price))return say('Stop loss must be '+(b?'below':'above')+' the current price for a '+side+' order.',1);
+  if(isFinite(tp)&&(b?tp<=q.price:tp>=q.price))return say('Take profit must be '+(b?'above':'below')+' the current price for a '+side+' order.',1);
+  let pl=0,used=0;for(const p of acct.pos){pl+=upl(p)||0;used+=margin(p)}const need=q.price*n/LEV,free=acct.bal+pl-used;
+  if(need>free)return say('This order needs '+usd(need)+' margin and you have '+usd(free)+' free. Reduce the quantity.',1);
+  acct.pos.unshift({id:acct.id++,s:cur,side,qty:n,entry:q.price,sl:isFinite(sl)?sl:null,tp:isFinite(tp)?tp:null});save();
+  say((b?'Bought ':'Sold ')+f(n,n%1?2:0)+' '+m.u+' of '+m.n+' at '+f(q.price)+(q.live?'.':' (snapshot price).'));$('sl').value='';$('tp').value='';paintAll()});
+$('sideBuy').addEventListener('click',()=>{side='buy';paintTicket()});$('sideSell').addEventListener('click',()=>{side='sell';paintTicket()});
+$('qty').addEventListener('input',paintTicket);
+$('reset').addEventListener('click',()=>{const b=$('reset');if(!resetArmed){resetArmed=true;b.textContent='Click again to erase all demo trades';setTimeout(()=>{resetArmed=false;b.textContent='Reset demo account to $10,000'},4000);return}
+  acct={bal:START,pos:[],hist:[],id:1};save();resetArmed=false;b.textContent='Reset demo account to $10,000';say('Demo account reset.');paintAll()});
+
+function paintAll(flash){SYMS.forEach(m=>paintRow(m.s));paintHead(flash);paintTA();paintTicket();paintAcct();draw()}
+function select(s){if(!M[s])return;cur=s;hover=-1;$('msg').textContent='';try{history.replaceState(null,'','#'+s)}catch(e){location.hash=s}paintAll();loadHist(s)}
+$('rangeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;range=+b.dataset.r;[...e.currentTarget.children].forEach(x=>x.setAttribute('aria-pressed',x===b));hover=-1;draw()});
+$('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...e.currentTarget.children].forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
+window.addEventListener('resize',draw);window.addEventListener('hashchange',()=>{const s=location.hash.slice(1);if(M[s]&&s!==cur)select(s)});
+try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw)}catch(e){}
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);
+
+/* ---------- live feed: FMP web API with your own key ---------- */
+const API='https://financialmodelingprep.com/stable/';
+let KEY=String(window.AURIC_FMP_KEY||'').trim(),keyFromFile=!!KEY;
+if(!KEY){try{KEY=(localStorage.getItem('auric-fmp-key')||'').trim()}catch(e){}}
+const rows=p=>Array.isArray(p)?p:p&&typeof p==='object'?[p]:[];
+const num=v=>{v=Number(v);return isFinite(v)?v:null};
+async function api(path,params){const u=new URL(API+path);for(const k in params)u.searchParams.set(k,params[k]);u.searchParams.set('apikey',KEY);
+  let r;try{r=await fetch(u)}catch(e){throw{code:'network'}}
+  if(r.status===401||r.status===403)throw{code:'key'};if(r.status===402)throw{code:'plan'};if(r.status===429)throw{code:'limit'};if(!r.ok)throw{code:'http'};
+  let j;try{j=await r.json()}catch(e){throw{code:'http'}}
+  if(j&&!Array.isArray(j)&&j['Error Message'])throw{code:/limit/i.test(j['Error Message'])?'limit':/plan|subscription|premium/i.test(j['Error Message'])?'plan':'key'};return j}
+function notice(t,askKey){$('notice').classList.toggle('on',!!t);$('noticeText').textContent=t||'';$('keyIn').hidden=!askKey;$('noticeBtn').hidden=!askKey}
+function feed(state,text){const p=$('feedPill');p.className='pill '+state;p.textContent=state==='live'?'Live':state==='bad'?'Offline':'Connecting';if(text)$('feedTime').textContent=text}
+function onQuote(sym,j){const r=rows(j).find(x=>x&&x.symbol===sym);const price=r&&num(r.price);if(price==null){onErr(sym,{code:'plan'});return}
+  const old=Q[sym]&&Q[sym].price;
+  Q[sym]={price,chg:num(r.change)||0,pct:num(r.changePercentage)||0,open:num(r.open),prev:num(r.previousClose),lo:num(r.dayLow),hi:num(r.dayHigh),ylo:num(r.yearLow),yhi:num(r.yearHigh),a50:num(r.priceAvg50),a200:num(r.priceAvg200),vol:num(r.volume),ts:num(r.timestamp),live:true};
+  ROWS[sym].na=false;lastAt=Date.now();feed('live','Prices from FMP · updated '+new Date(lastAt).toLocaleTimeString());notice('');
+  mergeToday(sym);checkStops(sym);
+  if(sym===cur)paintAll(old!=null&&price!==old?price-old:0);else{paintRow(sym);paintAcct()}}
+function mergeToday(sym){const d=H[sym],q=Q[sym];if(!d||!d.length||!q||!q.ts)return;const day=new Date(q.ts*1000).toISOString().slice(0,10),L=d[d.length-1];
+  if(L.d===day){L.c=q.price;L.h=Math.max(L.h,q.price,q.hi||0);L.l=Math.min(L.l,q.price,q.lo||q.price)}
+  else if(day>L.d&&HFULL[sym]===true)d.push({d:day,o:q.open||q.price,h:Math.max(q.hi||q.price,q.price),l:Math.min(q.lo||q.price,q.price),c:q.price})}
+function onErr(sym,err){const code=(err&&err.code)||'http';
+  if(code==='plan'){ROWS[sym].na=true;delete Q[sym];if(sym===cur)paintAll();else paintRow(sym);return}
+  if(code==='key'){mcp=false;for(const m of SYMS){if(Q[m.s]&&Q[m.s].live)delete Q[m.s]}feed('bad','Live prices are off');
+    notice(keyFromFile?'FMP rejected the API key in config.js. Replace it with a valid key in the repository.':'FMP rejected that API key. Check it in your FMP dashboard and enter it again.',!keyFromFile);paintAll();return}
+  const t=lastAt?' · last update '+new Date(lastAt).toLocaleTimeString():'';
+  feed('wait',code==='limit'?'FMP request limit reached for now'+t:code==='network'?'Could not reach FMP. Check your connection'+t:'FMP did not answer just now'+t)}
+function poll(sym){if(!mcp||document.hidden)return;api('quote',{symbol:sym}).then(j=>onQuote(sym,j)).catch(e=>onErr(sym,e))}
+function loadHist(sym){if(!mcp||HFULL[sym])return;HFULL[sym]='loading';HERR[sym]='';if(sym===cur)draw();poll(sym);
+  const to=new Date(),from=new Date(to-430*864e5),iso=d=>d.toISOString().slice(0,10);
+  api('historical-price-eod/full',{symbol:sym,from:iso(from),to:iso(to)}).then(j=>{
+    const d=rows(j).map(r=>({d:String(r.date||'').slice(0,10),o:num(r.open),h:num(r.high),l:num(r.low),c:num(r.close)})).filter(r=>/^\d{4}-\d\d-\d\d$/.test(r.d)&&r.o!=null&&r.h!=null&&r.l!=null&&r.c!=null).sort((a,b)=>a.d<b.d?-1:1);
+    if(d.length<2)throw{code:'plan'};H[sym]=d;HFULL[sym]=true;mergeToday(sym);if(sym===cur)paintAll()
+  }).catch(e=>{HFULL[sym]=false;const c=e&&e.code;HERR[sym]=c==='plan'?'FMP returned no daily history for '+M[sym].n+'. It may not be included in your FMP plan.':c==='key'?'FMP rejected the API key.':c==='limit'?'FMP request limit reached. Try again in a minute.':'The daily history did not load. FMP may be busy.';if(sym===cur)draw()})}
+function start(){mcp=true;notice('');feed('wait','Asking FMP for live prices…');SYMS.forEach((m,i)=>setTimeout(()=>poll(m.s),i*400));loadHist(cur)}
+/* the open instrument and any with open positions refresh every 30 s; the rest take turns, one every 30 s */
+let rot=0;setInterval(()=>{const hot=new Set([cur,...acct.pos.map(p=>p.s)]);hot.forEach(poll);const rest=SYMS.filter(m=>!hot.has(m.s));if(rest.length)poll(rest[rot++%rest.length].s)},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll(cur)});
+$('cmsgBtn').addEventListener('click',()=>loadHist(cur));
+function saveKey(){const v=$('keyIn').value.trim();if(!v)return;KEY=v;try{localStorage.setItem('auric-fmp-key',v)}catch(e){}$('keyIn').value='';start()}
+$('noticeBtn').addEventListener('click',saveKey);$('keyIn').addEventListener('keydown',e=>{if(e.key==='Enter')saveKey()});
+$('keyLink').addEventListener('click',()=>notice(keyFromFile?'This site uses the FMP API key saved in config.js in the repository.':'Enter your FMP API key. It is saved only in this browser.',!keyFromFile));
+
+{const s=location.hash.slice(1);if(M[s])cur=s}
+paintAll();
+if(KEY)start();else{feed('bad','Live prices are off');notice('Enter your FMP API key to turn on live prices. It is saved only in this browser.',true)}
+</script>
+</body>
+</html>
