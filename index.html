@@ -392,6 +392,52 @@ function loadHist(sym){if(!mcp||HFULL[sym])return;HFULL[sym]='loading';HERR[sym]
     const d=rows(j).map(r=>({d:String(r.date||'').slice(0,10),o:num(r.open),h:num(r.high),l:num(r.low),c:num(r.close)})).filter(r=>/^\d{4}-\d\d-\d\d$/.test(r.d)&&r.o!=null&&r.h!=null&&r.l!=null&&r.c!=null).sort((a,b)=>a.d<b.d?-1:1);
     if(d.length<2)throw{code:'plan'};H[sym]=d;HFULL[sym]=true;mergeToday(sym);if(sym===cur)paintAll()
   }).catch(e=>{HFULL[sym]=false;const c=e&&e.code;HERR[sym]=c==='plan'?'FMP returned no daily history for '+M[sym].n+'. It may not be included in your FMP plan.':c==='key'?'FMP rejected the API key.':c==='limit'?'FMP request limit reached. Try again in a minute.':'The daily history did not load. FMP may be busy.';if(sym===cur)draw()})}
+  // Vembit XAUUSD live price feed
+const VEMBIT_URL = window.AURIC_VEMBIT_API_URL || "";
+
+async function updateVembitGold() {
+    if (!VEMBIT_URL) return;
+
+  try {
+    const response = await fetch(VEMBIT_URL + "/gold");
+
+    if (!response.ok) {
+      throw new Error("Vembit request failed");
+    }
+
+    const data = await response.json();
+
+    const gold = data.tickers?.find(
+      item => item.symbol === "XAUUSD"
+    );
+
+    if (!gold || !Number.isFinite(Number(gold.price))) {
+      throw new Error("Invalid gold price");
+    }
+
+    const price = Number(gold.price);
+    const change = Number(gold.change24h);
+
+    const existing = Q["XAUUSD"] || {};
+
+    Q["XAUUSD"] = {
+      ...existing,
+      price: price,
+      changePercentage: Number.isFinite(change)
+        ? change
+        : existing.changePercentage,
+      dayHigh: Number(gold.high24h),
+      dayLow: Number(gold.low24h)
+    };
+
+    paintAll();
+
+    console.log("Vembit XAUUSD updated:", price);
+
+  } catch (error) {
+    console.error("Vembit gold update failed:", error);
+  }
+}
 function start(){mcp=true;notice('');feed('wait','Asking FMP for live prices…');SYMS.forEach((m,i)=>setTimeout(()=>poll(m.s),i*400));loadHist(cur)}
 /* the open instrument and any with open positions refresh every 30 s; the rest take turns, one every 30 s */
 let rot=0;setInterval(()=>{const hot=new Set([cur,...acct.pos.map(p=>p.s)]);hot.forEach(poll);const rest=SYMS.filter(m=>!hot.has(m.s));if(rest.length)poll(rest[rot++%rest.length].s)},30000);
@@ -404,6 +450,14 @@ $('keyLink').addEventListener('click',()=>notice(keyFromFile?'This site uses the
 {const s=location.hash.slice(1);if(M[s])cur=s}
 paintAll();
 if(KEY)start();else{feed('bad','Live prices are off');notice('Enter your FMP API key to turn on live prices. It is saved only in this browser.',true)}
+ // Start Vembit gold price updates
+if (VEMBIT_URL) {
+  updateVembitGold();
+
+  setInterval(() => {
+    updateVembitGold();
+  }, 30000);
+} 
 </script>
 </body>
 </html>
