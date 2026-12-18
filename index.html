@@ -287,7 +287,7 @@ function paintTA(){const d=H[cur]||[],c=d.map(x=>x.c),q=Q[cur],B=$('taBody'),PV=
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const dlab=(s,long)=>{const p=s.split('-');return long?MON[p[1]-1]+" '"+p[0].slice(2):+p[2]+' '+MON[p[1]-1]};
   // Load XAUUSD historical candles from Vembit
-async function loadVembitCandles() {
+window.loadVembitCandles = async function loadVembitCandles() {
   const base = window.AURIC_VEMBIT_API_URL;
 
   if (!base) return;
