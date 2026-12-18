@@ -308,14 +308,15 @@ window.loadVembitCandles = async function loadVembitCandles() {
     }
 
     const candles = data.candles
-      .map(c => ({
-        t: Number(c.t),
-        o: Number(c.o),
-        h: Number(c.h),
-        l: Number(c.l),
-        c: Number(c.c),
-        v: Number(c.v)
-      }))
+     .map(c => ({
+  d: new Date(Number(c.t)).toISOString().slice(0, 10),
+  t: Number(c.t),
+  o: Number(c.o),
+  h: Number(c.h),
+  l: Number(c.l),
+  c: Number(c.c),
+  v: Number(c.v)
+}))
       .filter(c =>
         Number.isFinite(c.t) &&
         Number.isFinite(c.o) &&
