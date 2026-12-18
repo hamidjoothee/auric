@@ -286,6 +286,63 @@ function paintTA(){const d=H[cur]||[],c=d.map(x=>x.c),q=Q[cur],B=$('taBody'),PV=
 /* ---------- chart ---------- */
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const dlab=(s,long)=>{const p=s.split('-');return long?MON[p[1]-1]+" '"+p[0].slice(2):+p[2]+' '+MON[p[1]-1]};
+  // Load XAUUSD historical candles from Vembit
+async function loadVembitCandles() {
+  const base = window.AURIC_VEMBIT_API_URL;
+
+  if (!base) return;
+
+  try {
+    const response = await fetch(
+      base + "/candles?interval=1d&limit=300"
+    );
+
+    if (!response.ok) {
+      throw new Error("Unable to load candles");
+    }
+
+    const data = await response.json();
+
+    if (!Array.isArray(data.candles)) {
+      throw new Error("Invalid candle data");
+    }
+
+    const candles = data.candles
+      .map(c => ({
+        t: Number(c.t),
+        o: Number(c.o),
+        h: Number(c.h),
+        l: Number(c.l),
+        c: Number(c.c),
+        v: Number(c.v)
+      }))
+      .filter(c =>
+        Number.isFinite(c.t) &&
+        Number.isFinite(c.o) &&
+        Number.isFinite(c.h) &&
+        Number.isFinite(c.l) &&
+        Number.isFinite(c.c)
+      )
+      .sort((a, b) => a.t - b.t);
+
+    H["XAUUSD"] = candles;
+
+    if (cur === "XAUUSD") {
+      draw();
+    }
+
+    console.log(
+      "Vembit XAUUSD candles loaded:",
+      candles.length
+    );
+
+  } catch (error) {
+    console.error(
+      "Vembit candle loading failed:",
+      error
+    );
+  }
+}
 function draw(){const cv=$('cv'),box=cv.parentElement,w=box.clientWidth,h=box.clientHeight,r=window.devicePixelRatio||1;
   cv.width=Math.round(w*r);cv.height=Math.round(h*r);const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);
   const all=H[cur]||[],d=all.slice(-range),off=all.length-d.length,ms=$('cmsg');
@@ -454,13 +511,24 @@ $('keyLink').addEventListener('click',()=>notice(keyFromFile?'This site uses the
 {const s=location.hash.slice(1);if(M[s])cur=s}
 paintAll();
 if(KEY)start();else{feed('bad','Live prices are off');notice('Enter your FMP API key to turn on live prices. It is saved only in this browser.',true)}
- // Start Vembit gold price updates
+ // Start Vembit XAUUSD price and candle feeds
 if (VEMBIT_URL) {
+  // Load historical candles when Auric opens
+  loadVembitCandles();
+
+  // Load the current gold price
   updateVembitGold();
 
+  // Refresh gold prices every 30 seconds
   setInterval(() => {
     updateVembitGold();
   }, 30000);
+
+  // Refresh historical candles every 5 minutes
+  setInterval(() => {
+    loadVembitCandles();
+  }, 300000);
+}
 } 
 </script>
 </body>
