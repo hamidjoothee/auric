@@ -290,7 +290,8 @@ function draw(){const cv=$('cv'),box=cv.parentElement,w=box.clientWidth,h=box.cl
   cv.width=Math.round(w*r);cv.height=Math.round(h*r);const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);
   const all=H[cur]||[],d=all.slice(-range),off=all.length-d.length,ms=$('cmsg');
   const e=HERR[cur];ms.classList.toggle('on',d.length<2);$('cmsgBtn').hidden=!e;
-  if(d.length<2){$('cmsgText').textContent=el||'XAUUSD historical candles not connected yet';return;}
+  if(d.length<2){$('cmsgText').textContent='XAUUSD historical candles not connected yet';return;}
+
   const cs=getComputedStyle(document.documentElement),col=k=>cs.getPropertyValue(k).trim();
   const up=col('--up'),dn=col('--down'),ink=col('--ink'),mute=col('--mute'),line=col('--line'),acc=col('--accent');
   const pr=70,pb=22,pt=10,pw=w-pr,ph=h-pb-pt;let lo=Math.min(...d.map(x=>x.l)),hi=Math.max(...d.map(x=>x.h));const pad=(hi-lo)*.07||hi*.01;lo-=pad;hi+=pad;
