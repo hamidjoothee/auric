@@ -493,7 +493,8 @@ Q["XAUUSD"] = {
 };
 
     paintAll();
-
+// Update connection status after successful Vembit response
+feed('live', 'Live prices from Vembit');
     console.log("Vembit XAUUSD updated:", price);
 
   } catch (error) {
